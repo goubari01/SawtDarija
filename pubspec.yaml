@@ -1,17 +1,11 @@
 name: sawt_darija
-description: SawtDarija
+description: SawtDarija TV remote
 publish_to: 'none'
 version: 1.0.0+1
 environment:
   sdk: '>=3.0.0 <4.0.0'
 dependencies:
   flutter:
-    sdk: flutter
-  cupertino_icons: ^1.0.2
-  speech_to_text: ^6.6.0
-  androidtv_direct: ^1.0.0
-dev_dependencies:
-  flutter_test:
     sdk: flutter
 flutter:
   uses-material-design: true
