@@ -48,7 +48,7 @@ class _HomeState extends State<Home> {
   }
 
   void voice() async {
-    bool ok = await stt.initialize(localeId: 'ar_MA');
+    bool ok = await stt.initialize();
     if (!ok) {
       setState(() => status = 'الميكروفون ما خدامش');
       return;
@@ -103,68 +103,4 @@ class _HomeState extends State<Home> {
         padding: EdgeInsets.all(16),
         child: Column(
           children: [
-            Text(status, style: TextStyle(color: Colors.white, fontSize: 16), textAlign: TextAlign.center),
-            SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: ipCtrl,
-                    style: TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: '192.168.1.50',
-                      hintStyle: TextStyle(color: Colors.grey),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: connectManual,
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
-                  child: Text('اتصل', style: TextStyle(color: Colors.black)),
-                ),
-              ],
-            ),
-            SizedBox(height: 8),
-            ElevatedButton(onPressed: autoScan, child: Text('بحث تلقائي - اتصال مباشر')),
-            SizedBox(height: 16),
-            GestureDetector(
-              onTap: voice,
-              child: CircleAvatar(
-                radius: 45,
-                backgroundColor: listening ? Colors.red : Colors.amber,
-                child: Icon(Icons.mic, size: 50, color: Colors.black),
-              ),
-            ),
-            Text(listening ? 'كنسمع...' : 'ورك وهضر بالدارجة', style: TextStyle(color: Colors.white)),
-            SizedBox(height: 16),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [btn('الفوق', 'DPAD_UP')]),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              btn('اليسار', 'DPAD_LEFT'),
-              SizedBox(width: 8),
-              btn('OK', 'ENTER'),
-              SizedBox(width: 8),
-              btn('اليمين', 'DPAD_RIGHT'),
-            ]),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [btn('التحت', 'DPAD_DOWN')]),
-            SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                btn('طفي / شعل', 'POWER'),
-                btn('رجع', 'BACK'),
-                btn('Home', 'HOME'),
-                btn('سكت', 'MUTE'),
-                btn('زيد +', 'VOLUME_UP'),
-                btn('نقص -', 'VOLUME_DOWN'),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+            Text(status, style: Text
