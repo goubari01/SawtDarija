@@ -1,6 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:androidtv_direct/androidtv_direct.dart';
 
 const Map<String, String> darijaCommands = {
   'زيد الصوت': 'VOLUME_UP',
@@ -17,24 +17,18 @@ const Map<String, String> darijaCommands = {
 };
 
 class TvService {
-  static TvRemote? remote;
-  static TvClientIdentity? identity;
-  static String? fingerprint;
-  static Stream<TvMdnsDevice> discover() => TvMdnsBrowser().discover();
-  static Future<String?> pair(String host, String code) async {
-    identity ??= await TvClientIdentity.generate();
-    final pairing = await TvPairing.start(host, identity: identity!, clientName: 'SawtDarija');
-    final ok = await pairing.submitCode(code);
-    if (ok) {
-      fingerprint = pairing.fingerprint;
-      remote = await TvRemote.connect(host, identity: identity!, fingerprint: fingerprint);
-      return fingerprint;
-    }
-    return null;
+  static Socket? socket;
+  static String ip = '';
+  static Future<bool> connect(String host) async {
+    try {
+      ip = host;
+      socket = await Socket.connect(host, 6466, timeout: Duration(seconds: 5));
+      return true;
+    } catch (e) { return false; }
   }
-  static void send(String keyName) {
-    if (remote == null) return;
-    remote!.sendKey(keyName);
+  static void send(String key) {
+    if (socket == null) return;
+    try { socket!.writeln('KEY:$key'); } catch (_) {}
   }
 }
 
@@ -46,66 +40,44 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  String status = 'قلب على TV Box...';
-  List<TvMdnsDevice> devices = [];
+  String status = 'كتب IP ديال TV Box وورك اتصل';
+  final ipCtrl = TextEditingController();
   final stt = SpeechToText();
-  @override
-  void initState() {
-    super.initState();
-    TvService.discover().listen((d) {
-      if (!devices.any((e) => e.host == d.host)) {
-        setState(() { devices.add(d); status = 'لقيت ${devices.length} جهاز'; });
-      }
-    });
-  }
-  void doPair(TvMdnsDevice d) async {
-    final codeCtrl = TextEditingController();
-    final code = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('كتب الكود اللي في التلفازة'),
-        content: TextField(controller: codeCtrl, keyboardType: TextInputType.number),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, codeCtrl.text), child: Text('OK'))],
-      ),
-    );
-    if (code == null || code.isEmpty) return;
+  bool connected = false;
+
+  void doConnect() async {
+    if (ipCtrl.text.isEmpty) return;
     setState(() => status = 'كنتصل...');
-    final fp = await TvService.pair(d.host, code);
-    setState(() => status = fp != null ? 'متصل - قول: زيد الصوت' : 'الكود غالط، عاود');
+    final ok = await TvService.connect(ipCtrl.text.trim());
+    setState(() { connected = ok; status = ok ? 'متصل - قول: زيد الصوت' : 'ما تصايبش، تأكد من IP'; });
   }
+
   void voice() async {
     bool ok = await stt.initialize(localeId: 'ar_MA');
     if (!ok) return;
-    stt.listen(
-      localeId: 'ar_MA',
-      partialResults: true,
-      pauseFor: Duration(milliseconds: 800),
-      listenFor: Duration(seconds: 6),
+    stt.listen(localeId: 'ar_MA', partialResults: true, pauseFor: Duration(milliseconds: 800), listenFor: Duration(seconds: 6),
       onResult: (r) {
         final t = r.recognizedWords.toLowerCase();
         for (var k in darijaCommands.keys) {
-          if (t.contains(k)) {
-            TvService.send(darijaCommands[k]!);
-            setState(() => status = 'سمعتك: $t');
-            break;
-          }
+          if (t.contains(k)) { TvService.send(darijaCommands[k]!); setState(() => status = 'سمعتك: $t'); break; }
         }
-      },
-    );
+      });
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(title: Text('SawtDarija - سريع'), backgroundColor: Colors.amber, foregroundColor: Colors.black),
-      body: Column(children: [
-        Padding(padding: EdgeInsets.all(12), child: Text(status, style: TextStyle(color: Colors.white, fontSize: 18), textAlign: TextAlign.center)),
-        Expanded(child: ListView.builder(
-          itemCount: devices.length,
-          itemBuilder: (c, i) => Card(color: Colors.grey[900], child: ListTile(title: Text(devices[i].name, style: TextStyle(color: Colors.white)), subtitle: Text(devices[i].host, style: TextStyle(color: Colors.grey)), onTap: () => doPair(devices[i]))),
-        )),
-        ElevatedButton(onPressed: voice, style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, padding: EdgeInsets.symmetric(horizontal: 40, vertical: 16)), child: Text('هضر بالدارجة', style: TextStyle(fontSize: 22, color: Colors.black))),
+      appBar: AppBar(title: Text('SawtDarija'), backgroundColor: Colors.amber, foregroundColor: Colors.black),
+      body: Padding(padding: EdgeInsets.all(16), child: Column(children: [
+        Text(status, style: TextStyle(color: Colors.white, fontSize: 18), textAlign: TextAlign.center),
+        SizedBox(height: 16),
+        TextField(controller: ipCtrl, style: TextStyle(color: Colors.white), decoration: InputDecoration(hintText: 'مثال: 192.168.1.50', hintStyle: TextStyle(color: Colors.grey), border: OutlineInputBorder())),
         SizedBox(height: 12),
+        ElevatedButton(onPressed: doConnect, style: ElevatedButton.styleFrom(backgroundColor: Colors.amber), child: Text('اتصل', style: TextStyle(color: Colors.black))),
+        SizedBox(height: 20),
+        ElevatedButton(onPressed: voice, style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, padding: EdgeInsets.symmetric(horizontal: 40, vertical: 16)), child: Text('هضر بالدارجة', style: TextStyle(fontSize: 22, color: Colors.black))),
+        SizedBox(height: 16),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           ElevatedButton(onPressed: () => TvService.send('VOLUME_UP'), child: Text('زيد +')),
           SizedBox(width: 8),
@@ -113,8 +85,7 @@ class _HomeState extends State<Home> {
           SizedBox(width: 8),
           ElevatedButton(onPressed: () => TvService.send('ENTER'), child: Text('OK')),
         ]),
-        SizedBox(height: 20),
-      ]),
+      ])),
     );
   }
 }
